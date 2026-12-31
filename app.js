@@ -108,7 +108,7 @@ zutaten(){
  const ids=[...new Set([...Object.keys(BASE),...Object.keys(S.own)])];
  return `<h1>Zutaten</h1><div class="sub">Werte je 100 g. Antippen zum Ändern.</div>
  <div class="card">${ids.map(i=>{const x=food(i);return `<div class="row" data-edit="${i}" role="button"><span>${esc(x.name)}<br><small>${x.p==null?'<b class="bad">Werte fehlen</b>':`Protein ${fmt(x.p,1)} · Fett ${fmt(x.f,1)} · KH ${fmt(x.kh,1)}`}</small></span><small>${S.own[i]?(x.src||'Eigene'):(x.src||'')}</small></div>`}).join('')}</div>
- <h2>Suche in der Datenbank (BLS)</h2>${BLS.length?`<input id="q" placeholder="z. B. Zucchini" value="${esc(query)}"><div id="hits"></div>`:'<small>Die Datenbank ist noch nicht eingebaut.</small>'}
+ <h2>Suche in der Datenbank (BLS)</h2><small>Treffer antippen, um ihn zur Ration hinzuzufügen.</small>${BLS.length?`<input id="q" placeholder="z. B. Zucchini" value="${esc(query)}"><div id="hits"></div>`:'<small>Die Datenbank ist noch nicht eingebaut.</small>'}
  <h2>Eigene Zutat</h2>
  <form id="own" class="card"><p><input name="name" placeholder="Name" required></p>
  <p><select name="kind"><option value="meat">Fleisch</option><option value="carb">Kohlenhydrate</option><option value="veg">Gemüse/Obst</option><option value="milk">Milchprodukt</option><option value="fat">festes Fett</option><option value="oil">Öl</option><option value="supp">Sonstiges</option></select></p>
@@ -165,6 +165,38 @@ function render(){
  document.getElementById('nav').innerHTML=[['ration','Ration'],['analyse','Analyse'],['zutaten','Zutaten'],['vorkochen','Vorkochen'],['kochen','Kochen']].map(([k,l])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${l}</button>`).join('');
  hits();
 }
+const KINDS={meat:'Fleisch/Fisch',carb:'Kohlenhydrate',veg:'Gemüse/Obst',milk:'Milch/Ei',fat:'festes Fett',oil:'Öl',supp:'Sonstiges'};
+function guess(code,name){
+ const c=code[0];
+ if('TUVW'.includes(c))return 'meat';
+ if('BCD'.includes(c))return 'carb';
+ if(c==='E')return /^(Hühner|Wachtel)?[Ee]i(er|gelb|klar|weiß)?\b|^Hühnerei/.test(name)?'milk':'carb';
+ if('FGH'.includes(c))return 'veg';
+ if(c==='K')return /kartoffel/i.test(name)?'carb':'veg';
+ if(c==='M')return 'milk';
+ if(c==='Q')return /öl\b/i.test(name)?'oil':'fat';
+ return 'supp';
+}
+// Treffer aus der Datenbank direkt in die aktuelle Tagesration übernehmen
+function ask(b){
+ const id=BASE_IDS[b[0]]||'bls-'+b[0],old=food(id),dlg=document.createElement('dialog');
+ const kind=old?old.kind:guess(b[0],b[1]);
+ dlg.innerHTML=`<form method="dialog"><h2>${esc(b[1])}</h2>
+ <label class="sub">Gramm pro Tag<input name="g" inputmode="decimal" placeholder="z. B. 50" value="${ration()[id]?String(ration()[id]).replace('.',','):''}"></label>
+ <label class="sub">Art<select name="kind" ${BASE[id]?'disabled':''}>${Object.entries(KINDS).map(([k,l])=>`<option value="${k}" ${k===kind?'selected':''}>${l}</option>`).join('')}</select></label>
+ <p><button value="ok" class="on">Zur Ration hinzufügen</button></p><p><button value="no">Abbrechen</button></p></form>`;
+ document.body.append(dlg);
+ dlg.addEventListener('close',()=>{
+  const f=dlg.querySelector('form').elements;
+  if(dlg.returnValue==='ok'){
+   if(!BASE[id])S.own[id]={name:b[1],kind:f.kind.value,p:b[2],f:b[3],kh:b[4],kcal:b[5],fib:b[6],src:'BLS'};
+   ration()[id]=num(f.g.value);save();tab='ration';render();
+   document.querySelector(`[data-g="${id}"]`).scrollIntoView({block:'center'});
+  }
+  dlg.remove();
+ });
+ dlg.showModal();
+}
 function fill(id){
  const x=food(id),f=document.getElementById('own');
  for(const k of ['name','kind','p','f','kh','kcal'])f.elements[k].value=x[k]==null?'':String(x[k]).replace('.',',');
@@ -178,10 +210,7 @@ document.addEventListener('click',e=>{
  if(d.bls){
   const b=BLS.find(x=>x[0]===d.bls);
   if(BLOCKED.test(b[1])){alert(b[1]+' ist für Hunde gesperrt.');return}
-  // Grundzutaten behalten ihren Platz, neue kommen dazu
-  const kind=prompt('Art? fleisch, kohlenhydrate, gemüse, milch, fett, öl','gemüse');if(kind==null)return;
-  const k={fleisch:'meat',kohlenhydrate:'carb','gemüse':'veg',milch:'milk',fett:'fat','öl':'oil'}[kind.trim().toLowerCase()]||'veg';
-  S.own['bls-'+b[0]]={name:b[1],kind:k,p:b[2],f:b[3],kh:b[4],kcal:b[5],fib:b[6],src:'BLS'};save();render();return;
+  ask(b);return;
  }
  if(d.del){delete ration()[d.del]}
  if(d.load){const x=S.saved[d.load];if(!confirm(`„${x.name}“ laden? Nicht gespeicherte Änderungen gehen verloren.`))return;S.milk=x.milk;S.rations[S.milk]=structuredClone(x.ration);S.name=x.name}
@@ -223,6 +252,7 @@ document.addEventListener('change',e=>{
  save();render();
 });
 document.addEventListener('submit',e=>{
+ if(e.target.id!=='own')return;
  e.preventDefault();const f=e.target.elements,name=f.name.value.trim();
  if(BLOCKED.test(name)){alert(name+' ist für Hunde gesperrt.');return}
  const id=f.id.value||'own-'+Date.now();
@@ -230,8 +260,9 @@ document.addEventListener('submit',e=>{
  if(f.kcal.value.trim())S.own[id].kcal=num(f.kcal.value);
  save();render();
 });
+const BASE_IDS={};
 fetch('bls.json').then(r=>r.ok?r.json():[]).then(j=>{BLS=j.foods||[];
- for(const [id,code] of Object.entries(j.base||{})){const b=BLS.find(x=>x[0]===code);if(b&&BASE[id])Object.assign(BASE[id],{p:b[2],f:b[3],kh:b[4],kcal:b[5],fib:b[6],src:'BLS'})}
+ for(const [id,code] of Object.entries(j.base||{})){BASE_IDS[code]=id;const b=BLS.find(x=>x[0]===code);if(b&&BASE[id])Object.assign(BASE[id],{p:b[2],f:b[3],kh:b[4],kcal:b[5],fib:b[6],src:'BLS'})}
  render()}).catch(()=>{});
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
