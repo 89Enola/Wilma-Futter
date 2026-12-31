@@ -252,7 +252,7 @@ document.addEventListener('change',e=>{
  save();render();
 });
 document.addEventListener('submit',e=>{
- if(e.target.id!=='own')return;
+ if(e.target.getAttribute('id')!=='own')return; // .id wäre das versteckte Feld "id"
  e.preventDefault();const f=e.target.elements,name=f.name.value.trim();
  if(BLOCKED.test(name)){alert(name+' ist für Hunde gesperrt.');return}
  const id=f.id.value||'own-'+Date.now();
