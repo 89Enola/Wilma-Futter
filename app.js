@@ -113,11 +113,11 @@ zutaten(){
  <form id="own" class="card"><p><input name="name" placeholder="Name" required></p>
  <p><select name="kind"><option value="meat">Fleisch</option><option value="carb">Kohlenhydrate</option><option value="veg">Gemüse/Obst</option><option value="milk">Milchprodukt</option><option value="fat">festes Fett</option><option value="oil">Öl</option><option value="supp">Sonstiges</option></select></p>
  <div class="two"><input name="p" inputmode="decimal" placeholder="Protein g" required><input name="f" inputmode="decimal" placeholder="Fett g" required><input name="kh" inputmode="decimal" placeholder="Kohlenhydrate g" required><input name="kcal" inputmode="decimal" placeholder="kcal (optional)"></div>
- <input type="hidden" name="id"><p><button class="on" style="width:100%">Speichern</button></p></form>
+ <p><input name="g" inputmode="decimal" placeholder="Gramm pro Tag (leer = nur speichern)"></p><input type="hidden" name="id"><p><button class="on" style="width:100%">Speichern</button></p></form>
  <div class="card stop"><p><b>Gesperrt:</b> Zwiebeln, Knoblauch, Lauch, Schnittlauch, Weintrauben, Rosinen, Avocado. Kartoffeln und Bohnen nie roh. Keine Leber zusammen mit Optimix.</p></div>
  <h2>Sicherung</h2><p><button data-act="export">Sicherung speichern</button></p>
  <label class="sub">Sicherung laden<input type="file" id="import" accept=".json,application/json"></label>
- <p><small>Datenquelle: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel, Version 4.0, CC BY 4.0.</small></p>`;
+ <p><small>Datenquelle: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel, Version 4.0, CC BY 4.0.</small></p><p><small>App-Version 5</small></p>`;
 },
 vorkochen(){
  const r=ration(),d=S.days,n=Math.ceil(d/S.batch);
@@ -258,6 +258,7 @@ document.addEventListener('submit',e=>{
  const id=f.id.value||'own-'+Date.now();
  S.own[id]={name,kind:f.kind.value,p:num(f.p.value),f:num(f.f.value),kh:num(f.kh.value),src:'Eigene'};
  if(f.kcal.value.trim())S.own[id].kcal=num(f.kcal.value);
+ if(f.g.value.trim()){ration()[id]=num(f.g.value);tab='ration'}
  save();render();
 });
 const BASE_IDS={};
